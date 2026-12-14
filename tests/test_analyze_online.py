@@ -8,9 +8,10 @@ import json
 import numpy as np
 import pandas as pd
 
+from bioumbrella.billing import checkout_cookie_value
 from bioumbrella.cloudapp import handle
 from bioumbrella.customer_analyze import run_analysis
-from bioumbrella.customer_store import create_job_from_session, save_upload
+from bioumbrella.customer_store import create_job_from_session
 from bioumbrella.online import learn, score
 
 
@@ -35,11 +36,12 @@ def test_demo_checkout_and_upload_analyze(tmp_path, monkeypatch):
     monkeypatch.delenv("STRIPE_SECRET_KEY", raising=False)
     monkeypatch.setenv("BIOUMBRELLA_JOBS_DIR", str(tmp_path / "jobs"))
 
-    status, _, body = handle("POST", "/api/analyze/checkout", {}, b"{}")
+    status, _, body, extra = handle("POST", "/api/analyze/checkout", {}, b"{}")
     payload = json.loads(body)
     assert status == 200
     assert payload["demo"] is True
     assert "job" in payload
+    assert extra and "Set-Cookie" in extra
     job_id = payload["job"]["job_id"]
     token = payload["job"]["token"]
 
@@ -54,7 +56,7 @@ def test_demo_checkout_and_upload_analyze(tmp_path, monkeypatch):
         "matrix_b64": base64.b64encode(matrix_bytes).decode(),
         "metadata_b64": base64.b64encode(meta_bytes).decode(),
     }
-    status, _, body = handle("POST", "/api/analyze/upload", {}, json.dumps(upload).encode())
+    status, _, body, _ = handle("POST", "/api/analyze/upload", {}, json.dumps(upload).encode())
     assert status == 202, body
     # Run synchronously for the test
     result = run_analysis(job_id)
@@ -69,6 +71,32 @@ def test_demo_checkout_and_upload_analyze(tmp_path, monkeypatch):
     assert learned["n_updates"] >= 1
 
 
+def test_success_rejects_bare_session_id(tmp_path, monkeypatch):
+    monkeypatch.delenv("STRIPE_SECRET_KEY", raising=False)
+    monkeypatch.setenv("BIOUMBRELLA_JOBS_DIR", str(tmp_path / "jobs"))
+    status, _, body, _ = handle("GET", "/analyze/success?session_id=demo_forged", {})
+    assert status == 401
+    assert b"cookie" in body.lower() or b"Missing" in body or b"Unauthorized" in body or b"checkout" in body.lower()
+
+
+def test_success_with_session_requires_checkout_cookie(tmp_path, monkeypatch):
+    monkeypatch.delenv("STRIPE_SECRET_KEY", raising=False)
+    monkeypatch.setenv("BIOUMBRELLA_JOBS_DIR", str(tmp_path / "jobs"))
+    status, _, body, extra = handle("POST", "/api/analyze/checkout", {}, b"{}")
+    payload = json.loads(body)
+    assert status == 200
+    session_id = payload["session_id"]
+    cookie = checkout_cookie_value(session_id)
+    status, content_type, page, _ = handle(
+        "GET",
+        f"/analyze/success?session_id={session_id}",
+        {"Cookie": f"bu_checkout={cookie}"},
+    )
+    assert status == 200
+    assert "text/html" in content_type
+    assert payload["job"]["job_id"] in page.decode()
+
+
 def test_upload_rejected_without_auth(tmp_path, monkeypatch):
     monkeypatch.setenv("BIOUMBRELLA_JOBS_DIR", str(tmp_path / "jobs"))
     job = create_job_from_session("sess_x")
@@ -80,12 +108,12 @@ def test_upload_rejected_without_auth(tmp_path, monkeypatch):
         "matrix_name": "m.csv",
         "metadata_name": "meta.csv",
     }
-    status, _, body = handle("POST", "/api/analyze/upload", {}, json.dumps(payload).encode())
+    status, _, body, _ = handle("POST", "/api/analyze/upload", {}, json.dumps(payload).encode())
     assert status == 401
 
 
 def test_home_includes_analyze_section():
-    status, _, body = handle("GET", "/")
+    status, _, body, _ = handle("GET", "/")
     page = body.decode()
     assert status == 200
     assert 'id="analyze"' in page
