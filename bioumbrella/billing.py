@@ -98,7 +98,12 @@ def _count_demo_jobs() -> int:
 def create_checkout_session() -> tuple[dict[str, Any], str | None]:
     """Create a GBP Checkout Session. Returns (payload, Set-Cookie value or None)."""
     if not stripe_configured():
-        # Free demo unlock (no Stripe). Cookie still binds the browser that started checkout.
+        # Free unlock only when explicitly enabled (local/dev). Published default requires Stripe.
+        if not demo_allowed():
+            raise PermissionError(
+                "Stripe is not configured. Add STRIPE_SECRET_KEY for paid Analyze, "
+                "or set BIOUMBRELLA_ALLOW_DEMO=1 for local demo unlocks only."
+            )
         if _count_demo_jobs() >= _DEMO_MAX_JOBS:
             raise PermissionError("Demo job limit reached for this instance.")
         session_id = f"demo_{secrets.token_hex(16)}"

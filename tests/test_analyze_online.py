@@ -34,6 +34,7 @@ def _tiny_cohort(tmp_path):
 
 def test_demo_checkout_and_upload_analyze(tmp_path, monkeypatch):
     monkeypatch.delenv("STRIPE_SECRET_KEY", raising=False)
+    monkeypatch.setenv("BIOUMBRELLA_ALLOW_DEMO", "1")
     monkeypatch.setenv("BIOUMBRELLA_JOBS_DIR", str(tmp_path / "jobs"))
 
     status, _, body, extra = handle("POST", "/api/analyze/checkout", {}, b"{}")
@@ -71,8 +72,18 @@ def test_demo_checkout_and_upload_analyze(tmp_path, monkeypatch):
     assert learned["n_updates"] >= 1
 
 
+def test_checkout_requires_stripe_or_demo_flag(tmp_path, monkeypatch):
+    monkeypatch.delenv("STRIPE_SECRET_KEY", raising=False)
+    monkeypatch.delenv("BIOUMBRELLA_ALLOW_DEMO", raising=False)
+    monkeypatch.setenv("BIOUMBRELLA_JOBS_DIR", str(tmp_path / "jobs"))
+    status, _, body, _ = handle("POST", "/api/analyze/checkout", {}, b"{}")
+    assert status == 403
+    assert b"Stripe" in body or b"BIOUMBRELLA_ALLOW_DEMO" in body
+
+
 def test_success_rejects_bare_session_id(tmp_path, monkeypatch):
     monkeypatch.delenv("STRIPE_SECRET_KEY", raising=False)
+    monkeypatch.setenv("BIOUMBRELLA_ALLOW_DEMO", "1")
     monkeypatch.setenv("BIOUMBRELLA_JOBS_DIR", str(tmp_path / "jobs"))
     status, _, body, _ = handle("GET", "/analyze/success?session_id=demo_forged", {})
     assert status == 401
@@ -81,6 +92,7 @@ def test_success_rejects_bare_session_id(tmp_path, monkeypatch):
 
 def test_success_with_session_requires_checkout_cookie(tmp_path, monkeypatch):
     monkeypatch.delenv("STRIPE_SECRET_KEY", raising=False)
+    monkeypatch.setenv("BIOUMBRELLA_ALLOW_DEMO", "1")
     monkeypatch.setenv("BIOUMBRELLA_JOBS_DIR", str(tmp_path / "jobs"))
     status, _, body, extra = handle("POST", "/api/analyze/checkout", {}, b"{}")
     payload = json.loads(body)

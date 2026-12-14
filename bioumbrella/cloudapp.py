@@ -495,7 +495,7 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
       <article>
         <p class="kicker">01</p>
         <h3>Checkout</h3>
-            <p>£{price_pence() // 100} GBP via Stripe (test mode until live keys are set). Demo mode works without keys for local checks.</p>
+            <p>£{price_pence() // 100} GBP via Stripe. Without keys, set BIOUMBRELLA_ALLOW_DEMO=1 for local unlocks only.</p>
       </article>
       <article>
         <p class="kicker">02</p>

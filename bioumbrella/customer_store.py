@@ -26,8 +26,8 @@ def price_pence() -> int:
     return int(os.environ.get("BIOUMBRELLA_PRICE_PENCE", "49900"))
 
 
-# Back-compat alias for callers that read the constant once at import.
-PRICE_PENCE = 49900
+# Legacy alias (default only). Prefer price_pence() so env overrides apply.
+PRICE_PENCE = price_pence()
 
 
 def _gcs_bucket_name() -> str:
