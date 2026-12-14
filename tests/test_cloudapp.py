@@ -12,6 +12,12 @@ def test_home_and_api_serve_the_liver_cohort():
     assert "research use only" in page.lower()
     assert "GSE277334" in page
     assert "GNLY" in page
+    assert 'id="problem"' in page
+    assert 'id="catalog"' in page
+    assert 'id="models"' in page
+    assert "GSE311219" in page
+    assert "HistGradientBoosting" in page or "Gradient boosting" in page
+    assert "Interferon Gamma Response" in page or "Hallmark" in page.lower() or "pathways" in page.lower()
 
     status, _, body = handle("GET", "/api/cohorts/liver")
     payload = __import__("json").loads(body)

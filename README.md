@@ -37,6 +37,23 @@ gcloud run jobs execute bioumbrella-liver --region us-central1
 
 An authenticated `POST /api/jobs` exists for a later website button. It stays closed until `BIOUMBRELLA_RUN_TOKEN` is set on the service, and it only accepts the two checked-in workflows.
 
+### Paid Analyze (Stripe + online ML)
+
+The website also exposes a research-use-only **Analyze** path: Stripe Checkout (£499 one-shot by default), session-gated expression upload, in-process elastic-net analysis, and customer-scoped online score/learn. Without Stripe keys the service runs in **demo mode** (no charge; unlocks a session for local testing).
+
+Optional env vars on the Cloud Run service:
+
+| Variable | Purpose |
+| --- | --- |
+| `STRIPE_SECRET_KEY` | Stripe secret key (`sk_test_…` first) |
+| `STRIPE_WEBHOOK_SECRET` | Webhook signing secret for `/api/billing/webhook` |
+| `STRIPE_PRICE_ID` | Optional Price id; otherwise Checkout uses `price_data` at `BIOUMBRELLA_PRICE_GBP` |
+| `BIOUMBRELLA_PRICE_GBP` | One-shot amount in GBP (default `499`) |
+| `BIOUMBRELLA_PUBLIC_URL` | Canonical site URL for Checkout success/cancel (default `https://bio-umbrella.apps.grok.bot`) |
+| `BIOUMBRELLA_GCS_BUCKET` | Optional GCS bucket to mirror uploads/artifacts |
+
+Point Stripe webhooks at `{BIOUMBRELLA_PUBLIC_URL}/api/billing/webhook` for `checkout.session.completed`.
+
 ## What you can run
 
 | Command | What it does |

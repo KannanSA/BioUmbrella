@@ -53,17 +53,38 @@ gcloud builds submit --project "${PROJECT}" \
 
 gcloud builds submit --project "${PROJECT}" --tag "${IMAGE}" .
 
-# Website: public research demo. 1 vCPU is enough to serve the snapshot.
+# Website + paid Analyze path. Stripe keys optional (demo mode without them).
+# Set STRIPE_* / BIOUMBRELLA_GCS_BUCKET / BIOUMBRELLA_PUBLIC_URL before deploy when going live.
+WEB_ENV=(
+  "BIOUMBRELLA_PRICE_GBP=${BIOUMBRELLA_PRICE_GBP:-499}"
+  "BIOUMBRELLA_PUBLIC_URL=${BIOUMBRELLA_PUBLIC_URL:-https://bio-umbrella.apps.grok.bot}"
+)
+if [[ -n "${STRIPE_SECRET_KEY:-}" ]]; then
+  WEB_ENV+=("STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY}")
+fi
+if [[ -n "${STRIPE_WEBHOOK_SECRET:-}" ]]; then
+  WEB_ENV+=("STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET}")
+fi
+if [[ -n "${STRIPE_PRICE_ID:-}" ]]; then
+  WEB_ENV+=("STRIPE_PRICE_ID=${STRIPE_PRICE_ID}")
+fi
+if [[ -n "${BIOUMBRELLA_GCS_BUCKET:-}" ]]; then
+  WEB_ENV+=("BIOUMBRELLA_GCS_BUCKET=${BIOUMBRELLA_GCS_BUCKET}")
+fi
+ENV_CSV="$(IFS=,; echo "${WEB_ENV[*]}")"
+
+# Website: public research demo + customer Analyze (in-process elastic-net).
 gcloud run deploy "${SERVICE}" \
   --project "${PROJECT}" \
   --region "${REGION}" \
   --image "${WEB_IMAGE}" \
   --allow-unauthenticated \
   --port 8080 \
-  --cpu 1 \
-  --memory 512Mi \
-  --timeout 60 \
-  --max-instances 2
+  --cpu 2 \
+  --memory 2Gi \
+  --timeout 300 \
+  --max-instances 4 \
+  --set-env-vars "${ENV_CSV}"
 
 # Analysis jobs use 8 vCPUs. There is no Apple GPU in Cloud Run.
 for JOB in liver smoke; do

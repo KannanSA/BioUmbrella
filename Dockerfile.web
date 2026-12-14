@@ -1,12 +1,24 @@
-# Website image. Serves the public-data demo. It does not include PyTorch.
-# Cloud Run has no Apple GPU; reruns use Dockerfile and Cloud Run Jobs.
+# Website image: public demo + paid analyze APIs + online ML (no PyTorch).
 FROM python:3.12-slim-bookworm
 
 WORKDIR /app
-COPY bioumbrella/__init__.py bioumbrella/cloudapp.py bioumbrella/
+COPY bioumbrella bioumbrella
 COPY web web
+COPY templates templates
+COPY pyproject.toml README.md ./
+
+RUN pip install --no-cache-dir --upgrade pip \
+    && pip install --no-cache-dir \
+        stripe \
+        google-cloud-storage \
+        numpy \
+        pandas \
+        scikit-learn \
+        joblib \
+    && pip install --no-cache-dir -e .
 
 ENV PORT=8080
 ENV PYTHONUNBUFFERED=1
+ENV BIOUMBRELLA_PUBLIC_URL=https://bio-umbrella.apps.grok.bot
 EXPOSE 8080
 CMD ["python", "-m", "bioumbrella.cloudapp"]
