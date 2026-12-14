@@ -1,0 +1,10 @@
+.git
+.venv
+venv
+data
+results
+.pytest_cache
+**/__pycache__
+**/*.pyc
+.snakemake
+*.egg-info

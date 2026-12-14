@@ -1,0 +1,12 @@
+# Website image. Serves the public-data demo. It does not include PyTorch.
+# Cloud Run has no Apple GPU; reruns use Dockerfile and Cloud Run Jobs.
+FROM python:3.12-slim-bookworm
+
+WORKDIR /app
+COPY bioumbrella/__init__.py bioumbrella/cloudapp.py bioumbrella/
+COPY web web
+
+ENV PORT=8080
+ENV PYTHONUNBUFFERED=1
+EXPOSE 8080
+CMD ["python", "-m", "bioumbrella.cloudapp"]

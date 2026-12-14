@@ -4,7 +4,38 @@ Local, reproducible transcriptomics pipeline for Bio Umbrella. The first use cas
 
 **Research use only.** This is not a medical device and must not be used for diagnosis, prognosis, or treatment decisions. A separate project builds the public website. This repository is the offline data engine.
 
-It is aimed at a founder laptop: macOS on Apple Silicon (arm64), Python 3 from Homebrew or conda, no R, no Docker, and no NVIDIA GPU. PyTorch uses the MPS backend when it is available and otherwise uses the CPU.
+It is aimed at a founder laptop: macOS on Apple Silicon (arm64), Python 3 from Homebrew or conda, no R, and no NVIDIA GPU. PyTorch uses the MPS backend when it is available and otherwise uses the CPU. The website copy runs on Google Cloud Run under `root@kannanindustrials.com`. Cloud Run is a Linux CPU service, so it cannot use the Apple GPU. The laptop path still does.
+
+## Website on GCP
+
+One command, after the [Google Cloud SDK](https://cloud.google.com/sdk) is installed and the project is selected:
+
+```bash
+gcloud auth login root@kannanindustrials.com
+gcloud config set project YOUR_PROJECT_ID
+./deploy/gcp/deploy.sh
+```
+
+That builds two images and deploys:
+
+- a public Cloud Run **service** that serves this research demo (metrics, biomarkers, figures)
+- two Cloud Run **jobs**, `bioumbrella-liver` and `bioumbrella-smoke`, each with 8 vCPUs and 16 GB of memory, which rerun the real pipeline
+
+Preview the same site on the laptop before deploying:
+
+```bash
+python -m bioumbrella.cloudapp
+```
+
+Then open `http://127.0.0.1:8080`. The page is research use only. It ships aggregate results from the public GEO cohorts. Expression matrices and sample tables stay in gitignored `data/` and `results/`.
+
+Rerunning a job later:
+
+```bash
+gcloud run jobs execute bioumbrella-liver --region us-central1
+```
+
+An authenticated `POST /api/jobs` exists for a later website button. It stays closed until `BIOUMBRELLA_RUN_TOKEN` is set on the service, and it only accepts the two checked-in workflows.
 
 ## What you can run
 
