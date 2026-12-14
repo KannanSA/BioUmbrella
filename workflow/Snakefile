@@ -1,0 +1,72 @@
+# Optional Snakemake workflow for the liver-transplant config.
+# From the repo root, after `pip install snakemake`:
+#   snakemake -s workflow/Snakefile -c 1
+# The Makefile targets call the same commands and do not need Snakemake.
+
+RESULTS = "results/liver_transplant"
+CONFIG = "config/liver_transplant.yaml"
+
+
+rule all:
+    input:
+        f"{RESULTS}/report.html",
+
+
+rule fetch:
+    output:
+        f"{RESULTS}/.fetch.done",
+    shell:
+        "python -m bioumbrella fetch --config {CONFIG} && mkdir -p {RESULTS} && touch {output}"
+
+
+rule preprocess:
+    input:
+        f"{RESULTS}/.fetch.done",
+    output:
+        f"{RESULTS}/expression.npz",
+        f"{RESULTS}/metadata.csv",
+        f"{RESULTS}/qc.json",
+    shell:
+        "python -m bioumbrella preprocess --config {CONFIG}"
+
+
+rule de:
+    input:
+        f"{RESULTS}/expression.npz",
+        f"{RESULTS}/metadata.csv",
+    output:
+        f"{RESULTS}/de.csv",
+    shell:
+        "python -m bioumbrella de --config {CONFIG}"
+
+
+rule train:
+    input:
+        f"{RESULTS}/de.csv",
+        f"{RESULTS}/expression.npz",
+    output:
+        f"{RESULTS}/oof_predictions.csv",
+        f"{RESULTS}/biomarkers.csv",
+    shell:
+        "python -m bioumbrella train --config {CONFIG}"
+
+
+rule evaluate:
+    input:
+        f"{RESULTS}/oof_predictions.csv",
+    output:
+        f"{RESULTS}/evaluation.json",
+    shell:
+        "python -m bioumbrella evaluate --config {CONFIG}"
+
+
+rule report:
+    input:
+        f"{RESULTS}/evaluation.json",
+        f"{RESULTS}/biomarkers.csv",
+        f"{RESULTS}/de.csv",
+        f"{RESULTS}/qc.json",
+    output:
+        f"{RESULTS}/report.html",
+    shell:
+        "python -m bioumbrella report --config {CONFIG}"

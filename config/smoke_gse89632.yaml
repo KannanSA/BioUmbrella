@@ -1,0 +1,63 @@
+# Small real-data smoke test. Research use only.
+# GSE89632 series matrix verified 14 Dec 2026: 63 liver biopsies,
+# diagnosis HC 24 / SS 20 / NASH 19, with ALT, AST, ALP, HbA1c, lipids, and BMI
+# in the sample characteristics.
+kind: workflow
+name: smoke_gse89632
+title: "Smoke test: NASH versus simple steatosis (GSE89632)"
+research_use_only: true
+seed: 7
+raw_dir: data/raw
+results_dir: results/smoke_gse89632
+max_download_mb: 80
+
+cohort_note: >
+  GSE89632, "Genome-wide analysis of hepatic gene expression in patients with
+  non-alcoholic fatty liver disease and in healthy donors in relation to
+  hepatic fatty acid composition and other nutritional factors" (GPL14951).
+  The binary endpoint is NASH versus simple steatosis (SS). Healthy controls
+  are excluded. Clinical labs in the series matrix are used by the multimodal
+  model. No separate patient identifier is published, so each biopsy is its
+  own cross-validation group.
+
+outcome:
+  from_characteristic: diagnosis
+  positive: ["NASH"]
+  negative: ["SS"]
+  exclude: ["HC"]
+
+datasets:
+  - accession: GSE89632
+    assay: microarray
+    role: discovery
+    platform: GPL14951
+    organism: Homo sapiens
+    tissue: liver_biopsy
+    series_matrix: true
+    raw_archive:
+      url: https://ftp.ncbi.nlm.nih.gov/geo/series/GSE89nnn/GSE89632/suppl/GSE89632_RAW.tar
+      bytes: 138455040
+      download: false
+
+preprocess:
+  outlier_z: 3.5
+
+pathways:
+  libraries: [hallmark, reactome]
+  fdr: 0.1
+  permutations: 200
+
+train:
+  models: [elastic_net, gradient_boosting, multimodal]
+  outer_folds: 5
+  inner_folds: 3
+  max_genes: 2000
+  gb_features: 400
+  torch_features: 48
+  torch_epochs: 30
+  stability_draws: 20
+  stability_fraction: 0.75
+  logit_max_iter: 800
+  bootstrap: 400
+  alphas: [0.02, 0.1, 0.5]
+  l1_ratios: [0.4, 0.8]
