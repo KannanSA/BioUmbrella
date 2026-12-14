@@ -2,7 +2,7 @@
 PYTHON ?= python3
 CONFIG ?= config/liver_transplant.yaml
 
-.PHONY: help test smoke liver fetch-catalog run
+.PHONY: help test smoke liver fetch-catalog run web
 
 help:
 	@echo "Bio Umbrella is for research use only."
@@ -25,3 +25,6 @@ fetch-catalog:
 
 run:
 	$(PYTHON) -m bioumbrella run --config $(CONFIG)
+
+web:
+	$(PYTHON) -m bioumbrella.cloudapp

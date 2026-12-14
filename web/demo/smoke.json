@@ -1,0 +1,213 @@
+{
+  "id": "smoke",
+  "title": "NASH versus simple steatosis",
+  "accession": "GSE89632",
+  "endpoint": "NASH versus simple steatosis. Healthy controls are excluded.",
+  "note": "Sixty-three liver biopsies with expression plus ALT, AST, ALP, HbA1c, lipids, and BMI in the series matrix. The elastic-net model uses expression only. The multimodal model also uses the labs.",
+  "qc": {
+    "n_samples": 63,
+    "n_genes": 20693,
+    "n_labeled_positive": 19,
+    "n_labeled_negative": 20,
+    "n_unlabeled": 24,
+    "n_outliers": 1,
+    "normalisation": "already_log_scale",
+    "batch_correction": "skipped_single_batch",
+    "labs": [
+      "alt",
+      "ast",
+      "alp",
+      "bmi",
+      "hba1c",
+      "triglycerides",
+      "total_cholesterol",
+      "ldl",
+      "hdl"
+    ]
+  },
+  "metrics": {
+    "elastic_net": {
+      "auc": 0.9447368421052631,
+      "ci_high": 0.9947944565555901,
+      "ci_low": 0.85703007518797,
+      "n": 39,
+      "n_boot": 400
+    },
+    "gradient_boosting": {
+      "auc": 0.8486842105263158,
+      "ci_high": 0.9657955520594965,
+      "ci_low": 0.6898304249929637,
+      "n": 39,
+      "n_boot": 400
+    },
+    "multimodal": {
+      "auc": 0.9052631578947368,
+      "ci_high": 0.9836956521739131,
+      "ci_low": 0.7726854066985646,
+      "n": 39,
+      "n_boot": 400
+    }
+  },
+  "biomarkers": [
+    {
+      "rank": 1,
+      "gene": "MAG",
+      "stability_frequency": 1.0,
+      "mean_coefficient": -0.08459434957980426,
+      "log2_fold_change": -1.296417557565789,
+      "fdr": 0.02241010603575587,
+      "mean_abs_shap": 0.5804336789584931
+    },
+    {
+      "rank": 5,
+      "gene": "TRIM14",
+      "stability_frequency": 1.0,
+      "mean_coefficient": 0.06497516971175905,
+      "log2_fold_change": 0.8490668673264352,
+      "fdr": 0.018304033806095358
+    },
+    {
+      "rank": 6,
+      "gene": "AKR1B10",
+      "stability_frequency": 1.0,
+      "mean_coefficient": 0.06445585402687393,
+      "log2_fold_change": 2.6313686672009915,
+      "fdr": 0.00047355454250307805,
+      "mean_abs_shap": 0.2048281383733419
+    },
+    {
+      "rank": 10,
+      "gene": "EEF1A2",
+      "stability_frequency": 1.0,
+      "mean_coefficient": 0.058518737832708737,
+      "log2_fold_change": 1.764616347614087,
+      "fdr": 0.025674693989172083,
+      "mean_abs_shap": 0.6918602994255624
+    },
+    {
+      "rank": 14,
+      "gene": "ENPP2",
+      "stability_frequency": 1.0,
+      "mean_coefficient": 0.05646086464123915,
+      "log2_fold_change": 1.0683603261646475,
+      "fdr": 0.008766636150776004
+    },
+    {
+      "rank": 21,
+      "gene": "CXCL9",
+      "stability_frequency": 1.0,
+      "mean_coefficient": 0.05029305237544849,
+      "log2_fold_change": 0.9395291353526876,
+      "fdr": 0.018304033806095358
+    },
+    {
+      "rank": 25,
+      "gene": "RRM2",
+      "stability_frequency": 1.0,
+      "mean_coefficient": 0.04801442332318741,
+      "log2_fold_change": 0.9461748449425951,
+      "fdr": 0.04508330768132744
+    },
+    {
+      "rank": 26,
+      "gene": "UBD",
+      "stability_frequency": 1.0,
+      "mean_coefficient": 0.04773521349001407,
+      "log2_fold_change": 1.173286528336373,
+      "fdr": 0.004977164617056753,
+      "mean_abs_shap": 1.1856766245786876
+    },
+    {
+      "rank": 27,
+      "gene": "DIO3OS",
+      "stability_frequency": 1.0,
+      "mean_coefficient": -0.04742015801978082,
+      "log2_fold_change": -1.3409110144564966,
+      "fdr": 0.025674693989172083,
+      "mean_abs_shap": 1.2182468896405563
+    },
+    {
+      "rank": 28,
+      "gene": "DTNA",
+      "stability_frequency": 1.0,
+      "mean_coefficient": 0.04693793994047087,
+      "log2_fold_change": 0.9633019246553118,
+      "fdr": 0.029337674388056206
+    },
+    {
+      "rank": 31,
+      "gene": "GABRB3",
+      "stability_frequency": 1.0,
+      "mean_coefficient": 0.04575858588204605,
+      "log2_fold_change": 1.2898661462884196,
+      "fdr": 0.025674693989172083,
+      "mean_abs_shap": 0.0
+    },
+    {
+      "rank": 33,
+      "gene": "UGT1A6",
+      "stability_frequency": 1.0,
+      "mean_coefficient": 0.04397321965536863,
+      "log2_fold_change": 0.8587531165072786,
+      "fdr": 0.02191123774209078
+    }
+  ],
+  "pathways": [
+    {
+      "library": "hallmark",
+      "Term": "E2F Targets",
+      "NES": 2.342571206309567,
+      "FDR q-val": 0.0
+    },
+    {
+      "library": "hallmark",
+      "Term": "Interferon Alpha Response",
+      "NES": 2.2331605335316076,
+      "FDR q-val": 0.0
+    },
+    {
+      "library": "reactome",
+      "Term": "rRNA Processing R-HSA-72312",
+      "NES": -2.13633424114615,
+      "FDR q-val": 0.0
+    },
+    {
+      "library": "reactome",
+      "Term": "Major Pathway Of rRNA Processing In Nucleolus And Cytosol R-HSA-6791226",
+      "NES": -2.1362895041098855,
+      "FDR q-val": 0.0
+    },
+    {
+      "library": "hallmark",
+      "Term": "Allograft Rejection",
+      "NES": 1.9040087147612004,
+      "FDR q-val": 0.0
+    },
+    {
+      "library": "hallmark",
+      "Term": "Complement",
+      "NES": 1.8982473549237402,
+      "FDR q-val": 0.0
+    },
+    {
+      "library": "hallmark",
+      "Term": "Pperoxisome",
+      "NES": 1.825452047411191,
+      "FDR q-val": 0.0
+    },
+    {
+      "library": "hallmark",
+      "Term": "Angiogenesis",
+      "NES": 1.814768290326409,
+      "FDR q-val": 0.0
+    }
+  ],
+  "figures": [
+    "qc_library.png",
+    "qc_pca.png",
+    "volcano.png",
+    "heatmap.png",
+    "roc.png",
+    "shap.png"
+  ]
+}
