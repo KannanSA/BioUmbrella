@@ -1,0 +1,209 @@
+{
+  "id": "liver",
+  "title": "Liver transplant rejection",
+  "accession": "GSE277334",
+  "endpoint": "TCMR or NKRL versus no rejection (NR). Injury archetypes are excluded.",
+  "note": "INTERLIVER liver-transplant biopsies. The labels are molecular archetypes assigned from expression in the source study, so the AUC recovers that label. The public matrix has no Banff grade, patient id, or clinical labs.",
+  "qc": {
+    "n_samples": 763,
+    "n_genes": 19428,
+    "n_labeled_positive": 223,
+    "n_labeled_negative": 415,
+    "n_unlabeled": 125,
+    "n_outliers": 37,
+    "normalisation": "already_log_scale",
+    "batch_correction": "skipped_single_batch",
+    "labs": []
+  },
+  "metrics": {
+    "elastic_net": {
+      "auc": 0.9753309200929278,
+      "ci_high": 0.9848065398104793,
+      "ci_low": 0.9642080500999191,
+      "n": 638,
+      "n_boot": 400
+    },
+    "gradient_boosting": {
+      "auc": 0.9774920309038846,
+      "ci_high": 0.9854054467370794,
+      "ci_low": 0.9685156634351997,
+      "n": 638,
+      "n_boot": 400
+    },
+    "multimodal": {
+      "auc": 0.9548868118212761,
+      "ci_high": 0.9681282960594585,
+      "ci_low": 0.9372668116764029,
+      "n": 638,
+      "n_boot": 400
+    }
+  },
+  "biomarkers": [
+    {
+      "rank": 1,
+      "gene": "GNLY",
+      "stability_frequency": 1.0,
+      "mean_coefficient": 0.3581501176478386,
+      "log2_fold_change": 0.8690655220294925,
+      "fdr": 6.256030525326712e-34,
+      "mean_abs_shap": 0.47785012619011363
+    },
+    {
+      "rank": 2,
+      "gene": "GZMB",
+      "stability_frequency": 1.0,
+      "mean_coefficient": 0.2016704392750795,
+      "log2_fold_change": 1.1197899239641238,
+      "fdr": 2.545584949285517e-74,
+      "mean_abs_shap": 0.1694194523115903
+    },
+    {
+      "rank": 3,
+      "gene": "CXCL11",
+      "stability_frequency": 1.0,
+      "mean_coefficient": 0.1780046748954759,
+      "log2_fold_change": 2.7241621848604165,
+      "fdr": 2.0595274996203347e-106,
+      "mean_abs_shap": 0.4395987731802217
+    },
+    {
+      "rank": 4,
+      "gene": "HOPX",
+      "stability_frequency": 1.0,
+      "mean_coefficient": 0.1630076471125267,
+      "log2_fold_change": 0.9056159628005007,
+      "fdr": 9.576371776800875e-40,
+      "mean_abs_shap": 0.11717560084904545
+    },
+    {
+      "rank": 5,
+      "gene": "ANKRD22",
+      "stability_frequency": 1.0,
+      "mean_coefficient": 0.15023348605909953,
+      "log2_fold_change": 1.4838300358167729,
+      "fdr": 3.6169127907341944e-82,
+      "mean_abs_shap": 0.156688070494596
+    },
+    {
+      "rank": 6,
+      "gene": "RASGRP1",
+      "stability_frequency": 1.0,
+      "mean_coefficient": 0.14511419656179064,
+      "log2_fold_change": 1.2002954199645295,
+      "fdr": 1.5458434667117964e-87,
+      "mean_abs_shap": 0.0
+    },
+    {
+      "rank": 7,
+      "gene": "HLA-DPB1",
+      "stability_frequency": 1.0,
+      "mean_coefficient": 0.14510340191011417,
+      "log2_fold_change": 1.0426577686819076,
+      "fdr": 1.5062991289892104e-12,
+      "mean_abs_shap": 0.02667170359969199
+    },
+    {
+      "rank": 8,
+      "gene": "KLRK1",
+      "stability_frequency": 1.0,
+      "mean_coefficient": 0.14260518789225127,
+      "log2_fold_change": 1.214867240973363,
+      "fdr": 1.4514875495868976e-90,
+      "mean_abs_shap": 0.29334200876114025
+    },
+    {
+      "rank": 9,
+      "gene": "TNC",
+      "stability_frequency": 1.0,
+      "mean_coefficient": 0.13920788181186527,
+      "log2_fold_change": 0.7269168450216767,
+      "fdr": 1.1018975709174212e-15,
+      "mean_abs_shap": 0.0
+    },
+    {
+      "rank": 10,
+      "gene": "ADORA3",
+      "stability_frequency": 1.0,
+      "mean_coefficient": 0.1343916819732582,
+      "log2_fold_change": 0.8240335126834886,
+      "fdr": 8.107636108332925e-20,
+      "mean_abs_shap": 0.08126563704410597
+    },
+    {
+      "rank": 11,
+      "gene": "FAM26F",
+      "stability_frequency": 1.0,
+      "mean_coefficient": 0.13413769860098587,
+      "log2_fold_change": 1.303922414560681,
+      "fdr": 1.8217095090012086e-80,
+      "mean_abs_shap": 0.2947970185055789
+    },
+    {
+      "rank": 13,
+      "gene": "IDO1",
+      "stability_frequency": 1.0,
+      "mean_coefficient": 0.1320002172638374,
+      "log2_fold_change": 1.3223560214126397,
+      "fdr": 9.028717693999624e-91,
+      "mean_abs_shap": 0.05069256117864071
+    }
+  ],
+  "pathways": [
+    {
+      "library": "hallmark",
+      "Term": "Interferon Gamma Response",
+      "NES": 2.3552840448888785,
+      "FDR q-val": 0.0
+    },
+    {
+      "library": "reactome",
+      "Term": "GPVI-mediated Activation Cascade R-HSA-114604",
+      "NES": 1.9644914071108177,
+      "FDR q-val": 0.0
+    },
+    {
+      "library": "reactome",
+      "Term": "EML4 And NUDC In Mitotic Spindle Formation R-HSA-9648025",
+      "NES": 1.9772443692134436,
+      "FDR q-val": 0.0
+    },
+    {
+      "library": "reactome",
+      "Term": "Host Interactions Of HIV Factors R-HSA-162909",
+      "NES": 1.9793583462517577,
+      "FDR q-val": 0.0
+    },
+    {
+      "library": "reactome",
+      "Term": "Interleukin-3, Interleukin-5 And GM-CSF Signaling R-HSA-512988",
+      "NES": 1.981078446201823,
+      "FDR q-val": 0.0
+    },
+    {
+      "library": "reactome",
+      "Term": "RAC1 GTPase Cycle R-HSA-9013149",
+      "NES": 1.9836964430822666,
+      "FDR q-val": 0.0
+    },
+    {
+      "library": "reactome",
+      "Term": "Nucleotide-binding Domain, Leucine Rich Repeat Containing NLR Signaling Pathways R-HSA-168643",
+      "NES": 1.9846379937278056,
+      "FDR q-val": 0.0
+    },
+    {
+      "library": "reactome",
+      "Term": "RHO GTPases Activate Formins R-HSA-5663220",
+      "NES": 1.9932954437277148,
+      "FDR q-val": 0.0
+    }
+  ],
+  "figures": [
+    "qc_library.png",
+    "qc_pca.png",
+    "volcano.png",
+    "heatmap.png",
+    "roc.png",
+    "shap.png"
+  ]
+}

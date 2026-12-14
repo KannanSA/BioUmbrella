@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "container",
+  "container": {
+    "memory": 2048,
+    "maxDuration": 300
+  }
+}

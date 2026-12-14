@@ -1,0 +1,3 @@
+sample_id,patient_id,timepoint,tissue,banff_grade,rejection,ead,alt,ast,alp,ggt,bilirubin,inr,creatinine,tacrolimus_trough,albumin,platelets
+EXAMPLE_001,EXAMPLE_P001,POD7,liver_biopsy,2,yes,no,80,60,120,90,1.4,1.2,1.1,6.5,3.5,160
+EXAMPLE_002,EXAMPLE_P002,POD7,liver_biopsy,0,no,yes,220,310,180,140,3.1,1.6,1.8,4.0,2.9,90
