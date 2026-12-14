@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from typing import Any
 
-from bioumbrella.customer_store import PRICE_PENCE, create_job_from_session
+from bioumbrella.customer_store import create_job_from_session, price_pence
 
 PRODUCT_NAME = "Bio Umbrella cohort analysis (research use only)"
 
@@ -62,7 +62,7 @@ def create_checkout_session() -> dict[str, Any]:
                 "quantity": 1,
                 "price_data": {
                     "currency": "gbp",
-                    "unit_amount": PRICE_PENCE,
+                    "unit_amount": price_pence(),
                     "product_data": {
                         "name": PRODUCT_NAME,
                         "description": "Research use only. Not a medical device.",

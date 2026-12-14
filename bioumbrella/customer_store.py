@@ -13,7 +13,18 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 LOCAL_ROOT = Path(os.environ.get("BIOUMBRELLA_JOBS_DIR", str(ROOT / "data" / "customer_jobs")))
 MAX_UPLOAD_BYTES = int(os.environ.get("BIOUMBRELLA_MAX_UPLOAD_BYTES", str(80 * 1024 * 1024)))
-PRICE_PENCE = int(os.environ.get("BIOUMBRELLA_PRICE_PENCE", "49900"))
+
+
+def price_pence() -> int:
+    """Resolve one-shot price in pence from GBP or explicit pence env."""
+    gbp = os.environ.get("BIOUMBRELLA_PRICE_GBP", "").strip()
+    if gbp:
+        return int(round(float(gbp) * 100))
+    return int(os.environ.get("BIOUMBRELLA_PRICE_PENCE", "49900"))
+
+
+# Back-compat alias for callers that read the constant once at import.
+PRICE_PENCE = 49900
 
 
 def _gcs_bucket_name() -> str:
@@ -72,7 +83,7 @@ def create_job_from_session(session_id: str, customer_email: str | None = None) 
         "stripe_session_id": session_id,
         "customer_email": customer_email,
         "status": "paid",
-        "price_pence": PRICE_PENCE,
+        "price_pence": price_pence(),
         "currency": "gbp",
         "has_matrix": False,
         "has_metadata": False,

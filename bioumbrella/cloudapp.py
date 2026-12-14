@@ -735,7 +735,7 @@ def handle(method: str, path: str, headers: dict | None = None, body: bytes = b"
             return _json_response(500, {"error": str(exc)})
         return _json_response(200, session)
 
-    if method == "POST" and route == "/api/analyze/webhook":
+    if method == "POST" and route in {"/api/analyze/webhook", "/api/billing/webhook"}:
         try:
             event = billing_mod.construct_webhook_event(
                 body, headers.get("Stripe-Signature") or headers.get("stripe-signature")

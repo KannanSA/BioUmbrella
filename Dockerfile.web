@@ -1,4 +1,5 @@
 # Website image: public demo + paid analyze APIs + online ML (no PyTorch).
+# Used by Cloud Run (cloudbuild.web.yaml) and by Grok Build Apps via Dockerfile.vercel.
 FROM python:3.12-slim-bookworm
 
 WORKDIR /app
@@ -7,6 +8,8 @@ COPY web web
 COPY templates templates
 COPY pyproject.toml README.md ./
 
+# Slim web deps only. `--no-deps` keeps the editable package from pulling the
+# full offline pipeline stack (pydeseq2, shap, inmoose, torch, …).
 RUN pip install --no-cache-dir --upgrade pip \
     && pip install --no-cache-dir \
         stripe \
@@ -15,10 +18,11 @@ RUN pip install --no-cache-dir --upgrade pip \
         pandas \
         scikit-learn \
         joblib \
-    && pip install --no-cache-dir -e .
+    && pip install --no-cache-dir --no-deps -e .
 
 ENV PORT=8080
 ENV PYTHONUNBUFFERED=1
 ENV BIOUMBRELLA_PUBLIC_URL=https://bio-umbrella.apps.grok.bot
+ENV BIOUMBRELLA_PRICE_GBP=499
 EXPOSE 8080
 CMD ["python", "-m", "bioumbrella.cloudapp"]
