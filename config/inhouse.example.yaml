@@ -1,0 +1,40 @@
+# Copy to config/inhouse.yaml and point the paths at your own files.
+# Research use only. Do not commit the matrices or the metadata.
+kind: workflow
+name: inhouse
+title: "In-house liver-transplant cohort"
+research_use_only: true
+seed: 7
+raw_dir: data/raw
+results_dir: results/inhouse
+
+cohort_note: >
+  Local counts or TPM plus the sample-metadata template. EXAMPLE_ rows in the
+  template are ignored. Grouped cross-validation uses patient_id.
+
+outcome:
+  from_column: rejection
+  positive: ["yes", "1", "true"]
+  negative: ["no", "0", "false"]
+
+datasets:
+  - id: inhouse
+    assay: counts
+    role: discovery
+    # Genes as rows, samples as columns, first column a gene id.
+    local_matrix: data/inhouse/counts.csv
+    local_metadata: data/inhouse/sample_metadata.csv
+
+preprocess:
+  outlier_z: 3.5
+
+pathways:
+  libraries: [hallmark, reactome]
+  permutations: 200
+
+train:
+  models: [elastic_net, gradient_boosting, multimodal]
+  outer_folds: 5
+  inner_folds: 3
+  max_genes: 2000
+  bootstrap: 400

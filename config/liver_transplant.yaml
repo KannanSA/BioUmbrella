@@ -1,0 +1,70 @@
+# Liver-transplant rejection workflow.
+# Research use only. Not for diagnosis or clinical decisions.
+# Cohort verified from the GEO series matrix downloaded 14 Dec 2026.
+kind: workflow
+name: liver_transplant
+title: "Liver transplant rejection biomarkers (GSE277334)"
+research_use_only: true
+seed: 7
+raw_dir: data/raw
+results_dir: results/liver_transplant
+max_download_mb: 80
+
+cohort_note: >
+  GSE277334 is the INTERLIVER microarray cohort (763 liver-transplant biopsies,
+  GPL13667). The binary endpoint is a rejection-like molecular archetype
+  (TCMR or NKRL) versus no rejection (NR). The Injury archetype is excluded
+  from differential expression and from the models, and it remains visible in
+  the QC plots. These labels are the molecular archetypes published with the
+  series, not Banff grades. They were assigned from biopsy gene expression in
+  the source study, so a high AUC recovers that expression-derived label. It
+  is not an estimate of performance against an independent histologic reading,
+  which is not in the public matrix. The matrix also has no patient
+  identifiers or clinical labs, so grouped cross-validation is sample-level
+  and the lab branch of the multimodal model has no measurements to use.
+
+outcome:
+  from_characteristic: "rejection archetype groups (nr,tcmr,nkrl,injury)"
+  positive: ["TCMR", "NKRL"]
+  negative: ["NR"]
+  exclude: ["Injury"]
+
+datasets:
+  - accession: GSE277334
+    assay: microarray
+    role: discovery
+    platform: GPL13667
+    organism: Homo sapiens
+    tissue: liver_biopsy
+    series_matrix: true
+    # RAW.tar is 1.5 GB of CEL files and is not fetched.
+    raw_archive:
+      url: https://ftp.ncbi.nlm.nih.gov/geo/series/GSE277nnn/GSE277334/suppl/GSE277334_RAW.tar
+      bytes: 1581127680
+      download: false
+
+preprocess:
+  outlier_z: 3.5
+
+de:
+  fdr: 0.05
+
+pathways:
+  libraries: [hallmark, reactome]
+  fdr: 0.1
+  permutations: 200
+
+train:
+  models: [elastic_net, gradient_boosting, multimodal]
+  outer_folds: 5
+  inner_folds: 3
+  max_genes: 1000
+  gb_features: 300
+  torch_features: 48
+  torch_epochs: 25
+  stability_draws: 16
+  stability_fraction: 0.7
+  logit_max_iter: 600
+  bootstrap: 400
+  alphas: [0.05, 0.3, 1.0]
+  l1_ratios: [0.5, 0.85]

@@ -1,0 +1,25 @@
+# Public and local molecular data. Never commit matrices, clinical tables, or model outputs.
+data/
+results/
+
+# Environments and build artifacts
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.snakemake/
+.ipynb_checkpoints/
+
+# OS and editor files
+.DS_Store
+*.swp
+.idea/
+.vscode/

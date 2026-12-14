@@ -1,0 +1,149 @@
+# Public GEO catalog verified by downloading series matrices on 14 Dec 2026.
+# `bioumbrella fetch --config config/datasets.yaml` caches series matrices and
+# supplementary tables under the size cap. Multi-gigabyte RAW archives are
+# listed and left on the server unless raw_archive.download is set to true.
+# This file is a fetch catalog, not an analysis workflow.
+kind: catalog
+name: public_geo_catalog
+research_use_only: true
+raw_dir: data/raw
+max_download_mb: 80
+
+datasets:
+  - accession: GSE277334
+    assay: microarray
+    platform: GPL13667
+    organism: Homo sapiens
+    tissue: liver_biopsy
+    n_samples: 763
+    phenotype: "rejection archetype NR 415, TCMR 125, Injury 125, NKRL 98"
+    title: "Defining an NK cell-enriched rejection-like phenotype in liver transplant biopsies from the INTERLIVER study"
+    series_matrix: true
+    notes: "Expression is in the series matrix. RAW.tar is 1.5 GB of CEL files."
+    raw_archive:
+      url: https://ftp.ncbi.nlm.nih.gov/geo/series/GSE277nnn/GSE277334/suppl/GSE277334_RAW.tar
+      bytes: 1581127680
+      download: false
+
+  - accession: GSE200340
+    assay: rnaseq
+    platform: GPL18573
+    organism: Homo sapiens
+    tissue: whole_blood
+    n_samples: 185
+    phenotype: "time-point Pre-Tx 75, Early Post Tx 55, late post tx 55. No rejection yes/no field is in the public characteristics."
+    title: "A network-based approach to identify expression modules underlying rejection in pediatric liver transplantation"
+    series_matrix: true
+    notes: "Series matrix has sample metadata only. Per-sample RSEM tables are inside a 332 MB RAW.tar."
+    raw_archive:
+      url: https://ftp.ncbi.nlm.nih.gov/geo/series/GSE200nnn/GSE200340/suppl/GSE200340_RAW.tar
+      bytes: 347709440
+      download: false
+
+  - accession: GSE311219
+    assay: counts
+    platform: GPL18573
+    organism: Homo sapiens
+    tissue: liver
+    n_samples: 96
+    phenotype: "transplant outcome EAD 36, NF 60; needle biopsy L1 48 and L2 48"
+    title: "Comparative Landscape of Small RNAs in Tissue and Liquid Biopsies for Liver Transplant Outcomes [Tissue small RNAseq]"
+    series_matrix: true
+    patient_regex: "(LUT\\d+)"
+    notes: "Small-RNA counts. EAD is day-1 AST > 2000; NF is day-1 AST <= 2000, as stated in the series design."
+    supplementary:
+      - url: https://ftp.ncbi.nlm.nih.gov/geo/series/GSE311nnn/GSE311219/suppl/GSE311219_tissue_count.csv.gz
+        role: counts
+        bytes: 356036
+
+  - accession: GSE311223
+    assay: counts
+    platform: GPL18573
+    organism: Homo sapiens
+    tissue: perfusate
+    n_samples: 161
+    phenotype: "transplant outcome EAD 49, NF 112"
+    title: "Comparative Landscape of Small RNAs in Tissue and Liquid Biopsies for Liver Transplant Outcomes [Perfusate small RNAseq]"
+    series_matrix: true
+    notes: "Perfusate small-RNA counts from the same early-allograft-dysfunction study as GSE311219."
+    supplementary:
+      - url: https://ftp.ncbi.nlm.nih.gov/geo/series/GSE311nnn/GSE311223/suppl/GSE311223_perfusate_count.csv.gz
+        role: counts
+        bytes: 334680
+
+  - accession: GSE263614
+    assay: counts
+    platform: GPL24676
+    organism: Homo sapiens
+    tissue: liver
+    n_samples: 206
+    phenotype: "transplantation yes 152, no 54; time PRE, 1H, 6H, 12H, 24H, POST"
+    title: "Gene expression profiling of human livers during normothermic machine perfusion"
+    series_matrix: true
+    notes: "Series matrix holds the phenotype. Gene counts are the supplementary table below (4.4 MB)."
+    supplementary:
+      - url: https://ftp.ncbi.nlm.nih.gov/geo/series/GSE263nnn/GSE263614/suppl/GSE263614_raw_counts.txt.gz
+        role: counts
+
+  - accession: GSE239775
+    assay: rnaseq
+    platform: GPL24676
+    organism: Homo sapiens
+    tissue: whole_blood
+    n_samples: 1177
+    phenotype: "AD 646, ACLF 294, pre-ACLF 212, HS 25"
+    title: "Quantification of Systemic Inflammation by a Gene Score Uncovers Relevant Features on Acutely Decompensated Cirrhosis"
+    series_matrix: true
+    notes: "Series matrix is metadata. Per-sample expression TSVs are inside a 332 MB RAW.tar."
+    raw_archive:
+      url: https://ftp.ncbi.nlm.nih.gov/geo/series/GSE239nnn/GSE239775/suppl/GSE239775_RAW.tar
+      bytes: 348436480
+      download: false
+
+  - accession: GSE122340
+    assay: rnaseq
+    platform: GPL16791
+    organism: Homo sapiens
+    tissue: liver
+    n_samples: 178
+    phenotype: "Biliary Atresia 171, Normal 7"
+    title: "A Molecular Signature Predicts 2-Year Outcome of Biliary Atresia and Identifies a Treatment Target to Suppress Fibrosis"
+    series_matrix: true
+    notes: "Series matrix is metadata. Per-sample count files are inside a 25 MB RAW.tar."
+    raw_archive:
+      url: https://ftp.ncbi.nlm.nih.gov/geo/series/GSE122nnn/GSE122340/suppl/GSE122340_RAW.tar
+      bytes: 25835520
+      download: false
+
+  - accession: GSE262273
+    assay: methylation
+    platform: GPL24676
+    organism: Homo sapiens
+    tissue: serum_or_plasma
+    n_samples: 130
+    phenotype: "Serum 121, Plasma 9; treatment field encodes post-operative day"
+    title: "Circulating, cell-free methylated DNA reveals cellular sources of allograft injury after liver transplant (LTR cell-free DNA)"
+    series_matrix: true
+    notes: >
+      cfDNA methylation, not an expression matrix. The RAW.tar is 11 GB of
+      beta and pat files and is never downloaded by the default fetch.
+      Expression models skip this assay.
+    raw_archive:
+      url: https://ftp.ncbi.nlm.nih.gov/geo/series/GSE262nnn/GSE262273/suppl/GSE262273_RAW.tar
+      bytes: 11528181760
+      download: false
+
+  - accession: GSE89632
+    assay: microarray
+    platform: GPL14951
+    organism: Homo sapiens
+    tissue: liver_biopsy
+    n_samples: 63
+    phenotype: "diagnosis HC 24, SS 20, NASH 19; labs include ALT, AST, ALP, HbA1c, lipids, BMI"
+    title: "Genome-wide analysis of hepatic gene expression in patients with non-alcoholic fatty liver disease and in healthy donors in relation to hepatic fatty acid composition and other nutritional factors"
+    series_matrix: true
+    notes: "Expression and clinical labs are both in the series matrix. Used as the smoke-test workflow."
+    raw_archive:
+      url: https://ftp.ncbi.nlm.nih.gov/geo/series/GSE89nnn/GSE89632/suppl/GSE89632_RAW.tar
+      bytes: 138455040
+      download: false
