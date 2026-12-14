@@ -110,12 +110,15 @@ def _make_logit(alpha: float, l1_ratio: float, max_iter: int, seed: int) -> Logi
         max_iter=int(max_iter),
         tol=1e-3,
         random_state=int(seed),
+        n_jobs=-1,
     )
     if "alpha" in parameters:
         kwargs["alpha"] = float(alpha)
     else:
         kwargs["penalty"] = "elasticnet"
         kwargs["C"] = 1.0 / max(float(alpha), 1e-6)
+    if "n_jobs" not in parameters:
+        kwargs.pop("n_jobs")
     return LogisticRegression(**kwargs)
 
 

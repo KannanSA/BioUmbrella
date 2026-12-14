@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import warnings
 
 import numpy as np
@@ -12,6 +13,11 @@ from scipy.stats import t as student_t
 from scipy.stats import ttest_ind
 
 LOGGER = logging.getLogger("bioumbrella.de")
+
+
+def _worker_count() -> int:
+    """Use all logical CPUs when the host reports them; fall back to 1."""
+    return max(1, int(os.cpu_count() or 1))
 
 
 def benjamini_hochberg(pvalues: np.ndarray) -> np.ndarray:
@@ -142,7 +148,7 @@ def _vst_blind(counts: pd.DataFrame) -> pd.DataFrame:
             design="~1",
             refit_cooks=False,
             quiet=True,
-            n_cpus=1,
+            n_cpus=_worker_count(),
             min_replicates=1,
         )
         dataset.deseq2()
@@ -180,7 +186,7 @@ def counts_differential_expression(
             design="~condition",
             refit_cooks=True,
             quiet=True,
-            n_cpus=1,
+            n_cpus=_worker_count(),
             min_replicates=1,
         )
         dataset.deseq2()
@@ -188,7 +194,7 @@ def counts_differential_expression(
             dataset,
             contrast=["condition", "positive", "negative"],
             quiet=True,
-            n_cpus=1,
+            n_cpus=_worker_count(),
         )
         stats.summary()
     results = stats.results_df.copy()

@@ -9,6 +9,7 @@ deployed job uses the vCPUs configured in deploy/gcp/deploy.sh.
 from __future__ import annotations
 
 import json
+import mimetypes
 import os
 import subprocess
 import sys
@@ -73,103 +74,237 @@ def _esc(value) -> str:
     )
 
 
-def render_page() -> str:
-    sections = []
-    for cohort_id in COHORTS:
-        cohort = load_cohort(cohort_id)
-        metrics = []
-        for name, values in (cohort.get("metrics") or {}).items():
-            if not isinstance(values, dict):
-                continue
-            metrics.append(
-                "<div class='metric'><span>{name}</span><strong>{auc}</strong>"
-                "<small>95% CI {low}–{high}</small></div>".format(
-                    name=_esc(name.replace("_", " ")),
-                    auc=_esc(_fmt(values.get("auc"))),
-                    low=_esc(_fmt(values.get("ci_low"))),
-                    high=_esc(_fmt(values.get("ci_high"))),
-                )
+def _metric_block(name: str, values: dict) -> str:
+    return (
+        "<article><span class='label'>{name}</span><strong>{auc}</strong>"
+        "<small>95% CI {low}–{high}</small></article>"
+    ).format(
+        name=_esc(name.replace("_", " ")),
+        auc=_esc(_fmt(values.get("auc"))),
+        low=_esc(_fmt(values.get("ci_low"))),
+        high=_esc(_fmt(values.get("ci_high"))),
+    )
+
+
+def _gene_rows(cohort: dict) -> str:
+    rows = []
+    for row in (cohort.get("biomarkers") or [])[:8]:
+        rows.append(
+            "<tr><td>{gene}</td><td>{freq}</td><td>{coef}</td><td>{lfc}</td><td>{fdr}</td></tr>".format(
+                gene=_esc(row.get("gene")),
+                freq=_esc(_fmt(row.get("stability_frequency"), 2)),
+                coef=_esc(_fmt(row.get("mean_coefficient"), 3)),
+                lfc=_esc(_fmt(row.get("log2_fold_change"), 2)),
+                fdr=_esc(_fmt(row.get("fdr"), 3)),
             )
-        gene_rows = []
-        for row in cohort.get("biomarkers") or []:
-            gene_rows.append(
-                "<tr><td>{gene}</td><td>{freq}</td><td>{coef}</td><td>{lfc}</td><td>{fdr}</td></tr>".format(
-                    gene=_esc(row.get("gene")),
-                    freq=_esc(_fmt(row.get("stability_frequency"), 2)),
-                    coef=_esc(_fmt(row.get("mean_coefficient"), 3)),
-                    lfc=_esc(_fmt(row.get("log2_fold_change"), 2)),
-                    fdr=_esc(_fmt(row.get("fdr"), 3)),
-                )
-            )
-        pathway_rows = []
-        for row in cohort.get("pathways") or []:
-            pathway_rows.append(
-                "<tr><td>{lib}</td><td>{term}</td><td>{nes}</td></tr>".format(
-                    lib=_esc(row.get("library")),
-                    term=_esc(row.get("Term")),
-                    nes=_esc(_fmt(row.get("NES"), 2)),
-                )
-            )
-        figures = []
-        for name in cohort.get("figures") or []:
-            figures.append(
-                f"<figure><img src='/static/{_esc(cohort_id)}/{_esc(name)}' alt='{_esc(name)}'/>"
-                f"<figcaption>{_esc(name.replace('_', ' ').replace('.png', ''))}</figcaption></figure>"
-            )
-        qc = cohort.get("qc") or {}
-        sections.append(
-            f"""
-            <section id="{_esc(cohort_id)}">
-              <p class="kicker">{_esc(cohort['accession'])}</p>
-              <h2>{_esc(cohort['title'])}</h2>
-              <p>{_esc(cohort['endpoint'])} {_esc(cohort['note'])}</p>
-              <p class="meta">{_esc(qc.get('n_samples'))} samples, {_esc(qc.get('n_genes'))} genes,
-              {_esc(qc.get('n_labeled_positive'))} positive / {_esc(qc.get('n_labeled_negative'))} negative.
-              Normalisation: {_esc(qc.get('normalisation'))}.</p>
-              <div class="metrics">{''.join(metrics)}</div>
-              <h3>Biomarkers</h3>
-              <table><thead><tr><th>Gene</th><th>Stability</th><th>Coefficient</th><th>log2 FC</th><th>FDR</th></tr></thead>
-              <tbody>{''.join(gene_rows)}</tbody></table>
-              <h3>Pathways</h3>
-              <table><thead><tr><th>Library</th><th>Term</th><th>NES</th></tr></thead>
-              <tbody>{''.join(pathway_rows)}</tbody></table>
-              <div class="figures">{''.join(figures)}</div>
-            </section>
-            """
         )
+    return "".join(rows)
+
+
+def _figure_strip(cohort_id: str, cohort: dict, preferred: tuple[str, ...]) -> str:
+    available = set(cohort.get("figures") or [])
+    chosen = [name for name in preferred if name in available][:4]
+    if not chosen:
+        chosen = list(available)[:4]
+    parts = []
+    for name in chosen:
+        label = name.replace("_", " ").removesuffix(".png")
+        parts.append(
+            "<figure><img src='/static/{cid}/{name}' alt='{label}' loading='lazy'/>"
+            "<figcaption>{label}</figcaption></figure>".format(
+                cid=_esc(cohort_id),
+                name=_esc(name),
+                label=_esc(label),
+            )
+        )
+    return f"<div class='figure-strip'>{''.join(parts)}</div>"
+
+
+def _cohort_panel(cohort_id: str) -> str:
+    cohort = load_cohort(cohort_id)
+    qc = cohort.get("qc") or {}
+    metrics = cohort.get("metrics") or {}
+    lead = metrics.get("gradient_boosting") or metrics.get("elastic_net") or {}
+    preferred = ("roc.png", "volcano.png", "shap.png", "heatmap.png")
+    return f"""
+    <article class="cohort reveal" id="{_esc(cohort_id)}">
+      <p class="kicker">{_esc(cohort['accession'])}</p>
+      <h3>{_esc(cohort['title'])}</h3>
+      <p>{_esc(cohort['endpoint'])} {_esc(cohort['note'])}</p>
+      <ul class="cohort-meta">
+        <li>{_esc(qc.get('n_samples'))} samples</li>
+        <li>{_esc(qc.get('n_genes'))} genes</li>
+        <li>{_esc(qc.get('n_labeled_positive'))} / {_esc(qc.get('n_labeled_negative'))} labeled</li>
+        <li>lead AUC {_esc(_fmt(lead.get('auc')))}</li>
+      </ul>
+      {_figure_strip(cohort_id, cohort, preferred)}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Gene</th><th>Stability</th><th>Coefficient</th><th>log2 FC</th><th>FDR</th></tr></thead>
+          <tbody>{_gene_rows(cohort)}</tbody>
+        </table>
+      </div>
+    </article>
+    """
+
+
+def render_page() -> str:
+    liver = load_cohort("liver")
+    liver_metrics = liver.get("metrics") or {}
+    metric_html = "".join(
+        _metric_block(name, values)
+        for name, values in liver_metrics.items()
+        if isinstance(values, dict)
+    )
+    lead_genes = ", ".join(
+        _esc(row.get("gene")) for row in (liver.get("biomarkers") or [])[:5]
+    )
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta name="description" content="Bio Umbrella is a research platform for transcriptomics-first biomarkers in liver transplantation. Research use only."/>
 <title>Bio Umbrella</title>
-<style>
-:root {{ color-scheme: light; }}
-body {{ margin: 0 auto; max-width: 980px; padding: 2rem 1.25rem 4rem; background: #f3efe6; color: #1c2421;
-  font-family: "Iowan Old Style", Palatino, Georgia, serif; line-height: 1.45; }}
-h1, h2, h3 {{ font-family: "Avenir Next", "Segoe UI", sans-serif; font-weight: 650; letter-spacing: -0.02em; }}
-.banner {{ border: 1px solid #8d3b32; background: #f8e6e1; padding: 0.85rem 1rem; }}
-.kicker {{ letter-spacing: 0.08em; text-transform: uppercase; font-size: 0.78rem; color: #5c675f;
-  font-family: "Avenir Next", "Segoe UI", sans-serif; }}
-.metrics {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; }}
-.metric {{ background: white; padding: 0.8rem 1rem; }}
-.metric span, .metric small {{ display: block; font-family: "Avenir Next", "Segoe UI", sans-serif; }}
-.metric strong {{ font-size: 1.8rem; }}
-table {{ width: 100%; border-collapse: collapse; background: white; font-size: 0.95rem; }}
-th, td {{ text-align: left; padding: 0.35rem 0.5rem; border-bottom: 1px solid #e4e0d6; }}
-.figures {{ display: grid; grid-template-columns: 1fr; gap: 1rem; }}
-img {{ width: 100%; height: auto; background: white; }}
-figcaption {{ font-family: "Avenir Next", "Segoe UI", sans-serif; font-size: 0.85rem; color: #5c675f; }}
-</style>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@280;320;400;420;550&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="/static/css/site.css"/>
 </head>
 <body>
-<p class="banner">{_esc(DISCLAIMER)}</p>
-<h1>Bio Umbrella</h1>
-<p>Transcriptomics-first biomarkers for liver transplant. This page serves the public GEO
-cohorts already analysed for the website. A Cloud Run job can rerun those same two workflows
-on GCP CPUs. The Apple GPU path stays on the founder laptop; Cloud Run has no Metal device.</p>
-{''.join(sections)}
-<p class="banner">{_esc(DISCLAIMER)}</p>
+<!--
+THESIS: Prove that graft fate can be read from expression before clinical labels catch up — refuse the generic AI-drug-discovery collage and the cream biotech brochure.
+OWN-WORLD: Soft mint-to-ice laboratory wash, thin Hanken Grotesk, ink ghost buttons, square particle mesh, teal accent; no purple, no cream terracotta, no card-grid hero.
+STORY: Visitor understands Bio Umbrella as a transcriptomics engine for liver transplant, believes the public GEO evidence, and moves to the Evidence section.
+FIRST VIEWPORT: Full-bleed network hero; brand wordmark as the largest signal; one headline; one supporting sentence; one CTA pair.
+FORM: Competitor craft bar (Isomorphic Labs + Delta4) executed as a research-demo landing; seed key n/a (user-pinned references).
+FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, and DESIGN.md
+-->
+<a class="skip" href="#evidence">Skip to evidence</a>
+<header class="site-nav">
+  <div class="shell">
+    <a class="brand-mark" href="/" aria-label="Bio Umbrella home"><span>Bio</span><span>Umbrella</span></a>
+    <ul class="nav-links">
+      <li><a href="#approach">Approach</a></li>
+      <li><a href="#platform">Platform</a></li>
+      <li><a href="#evidence">Evidence</a></li>
+      <li><a href="#partner">Partner</a></li>
+    </ul>
+    <a class="nav-cta" href="#evidence"><span>See evidence</span><i>→</i></a>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="hero-media" aria-hidden="true">
+    <img src="/static/brand/hero-network.jpg" alt=""/>
+    <canvas class="hero-particles"></canvas>
+  </div>
+  <div class="shell">
+    <p class="hero-brand">Bio Umbrella</p>
+    <h1>Read the graft before rejection writes the chart.</h1>
+    <p class="hero-lead">
+      We combine transcriptomics, clinical labs, and patient-aware models to surface
+      biomarkers for liver transplantation — starting with acute rejection and early allograft dysfunction.
+    </p>
+    <div class="hero-actions">
+      <a class="btn btn-solid" href="#evidence"><span>Explore the evidence</span><i>→</i></a>
+      <a class="btn" href="#approach"><span>Our approach</span><i>→</i></a>
+    </div>
+  </div>
+</section>
+
+<section class="band band-tight">
+  <div class="shell">
+    <p class="disclaimer">{_esc(DISCLAIMER)}</p>
+  </div>
+</section>
+
+<section class="band band-muted" id="approach">
+  <div class="shell split">
+    <div class="reveal">
+      <p class="kicker">Approach</p>
+      <h2 class="section-title">Biology first. Models that stay honest.</h2>
+      <p class="lede">
+        Living grafts are noisy systems. Bio Umbrella treats expression matrices and labs as
+        one measurement stack, then insists on patient-grouped validation so performance
+        cannot leak across biopsies from the same person.
+      </p>
+    </div>
+    <blockquote class="quote reveal">
+      “There is a person at the other end of every matrix we score — someone waiting for a clearer signal from the graft.”
+      <cite>Bio Umbrella · research use only</cite>
+    </blockquote>
+  </div>
+</section>
+
+<section class="band" id="platform">
+  <div class="shell split">
+    <div class="reveal">
+      <p class="kicker">Platform</p>
+      <h2 class="section-title">A local engine. A public proof surface.</h2>
+      <p class="lede">
+        The offline pipeline fetches GEO cohorts, maps probes, normalises, runs differential
+        expression and pathway analysis, then trains elastic-net, gradient boosting, and a
+        small multimodal network. The website serves aggregate public results — never raw
+        sample tables.
+      </p>
+    </div>
+    <ol class="method-list reveal">
+      <li><strong>01 Fetch</strong><div><p>Series matrices and compact count tables from GEO, with large RAW archives held at arm’s length.</p></div></li>
+      <li><strong>02 Preprocess</strong><div><p>Probe-to-gene mapping, VST or log checks, QC, and patient-aware ComBat when batches exist.</p></div></li>
+      <li><strong>03 Discover</strong><div><p>Moderated tests, Hallmark/Reactome GSEA, stability-selected biomarkers, SHAP explanations.</p></div></li>
+      <li><strong>04 Validate</strong><div><p>Grouped nested cross-validation and patient-level bootstrap intervals on out-of-fold AUC.</p></div></li>
+    </ol>
+  </div>
+</section>
+
+<section class="band band-muted" id="evidence">
+  <div class="shell">
+    <div class="reveal">
+      <p class="kicker">Evidence · GSE277334</p>
+      <h2 class="section-title">INTERLIVER rejection archetypes, recovered from expression.</h2>
+      <p class="lede">
+        TCMR or NKRL versus no rejection on 763 liver-transplant biopsies. Leading genes include
+        {lead_genes}. Injury archetypes are held out of the supervised models.
+      </p>
+    </div>
+    <div class="metric-rail reveal" style="margin-top:2.2rem">{metric_html}</div>
+    <div class="cohort-grid">
+      {_cohort_panel("liver")}
+      {_cohort_panel("smoke")}
+    </div>
+  </div>
+</section>
+
+<section class="band band-dark" id="partner">
+  <div class="shell cta-panel reveal">
+    <div>
+      <p class="kicker">Partner</p>
+      <h2 class="section-title" style="max-width:18ch">Build the next indication with us.</h2>
+      <p>
+        Bio Umbrella is the research data engine for transplant transcriptomics. Bring an in-house
+        cohort, an external validation set, or a new clinical question — we keep matrices offline
+        and publish only the proofs that should be public.
+      </p>
+    </div>
+    <div>
+      <a class="btn" href="mailto:root@kannanindustrials.com" style="border-color:#eef7f2;color:#eef7f2">
+        <span>Start a conversation</span><i>→</i>
+      </a>
+    </div>
+  </div>
+</section>
+
+<footer class="site-footer">
+  <div class="shell">
+    <p class="disclaimer">{_esc(DISCLAIMER)}</p>
+    <div class="foot-row">
+      <span>Bio Umbrella · Kannan Industrials</span>
+      <span>Public GEO demo · Cloud Run</span>
+    </div>
+  </div>
+</footer>
+<script src="/static/js/site.js" defer></script>
 </body>
 </html>
 """
@@ -184,7 +319,16 @@ def static_file(url_path: str) -> tuple[int, str, bytes] | None:
     path = (STATIC / relative).resolve()
     if not path.is_relative_to(STATIC.resolve()) or not path.is_file():
         return 404, "text/plain; charset=utf-8", b"Not found"
-    kind = "image/png" if path.suffix == ".png" else "application/octet-stream"
+    guessed, _ = mimetypes.guess_type(str(path))
+    kind = guessed or "application/octet-stream"
+    if path.suffix == ".css":
+        kind = "text/css; charset=utf-8"
+    elif path.suffix == ".js":
+        kind = "text/javascript; charset=utf-8"
+    elif path.suffix == ".png":
+        kind = "image/png"
+    elif path.suffix in {".jpg", ".jpeg"}:
+        kind = "image/jpeg"
     return 200, kind, path.read_bytes()
 
 

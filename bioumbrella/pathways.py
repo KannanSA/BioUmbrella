@@ -3,11 +3,16 @@
 from __future__ import annotations
 
 import logging
+import os
 from pathlib import Path
 
 import pandas as pd
 
 from bioumbrella.geo import download
+
+
+def _worker_count() -> int:
+    return max(1, int(os.cpu_count() or 1))
 
 LOGGER = logging.getLogger("bioumbrella.pathways")
 
@@ -103,7 +108,7 @@ def run_pathways(
                 permutation_num=permutations,
                 min_size=5,
                 max_size=500,
-                threads=1,
+                threads=_worker_count(),
                 no_plot=True,
                 seed=seed,
                 verbose=False,
