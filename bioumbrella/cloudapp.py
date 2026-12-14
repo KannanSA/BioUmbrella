@@ -25,12 +25,14 @@ from bioumbrella import DISCLAIMER
 from bioumbrella import billing as billing_mod
 from bioumbrella.customer_analyze import start_analysis_async
 from bioumbrella.customer_store import (
-    PRICE_PENCE,
+    MAX_REQUEST_BYTES,
     auth_job,
-    create_job_from_session,
     job_dir,
+    price_pence,
+    public_job,
     read_status,
     save_upload,
+    validate_job_id,
 )
 from bioumbrella.online import learn as online_learn
 from bioumbrella.online import score as online_score
@@ -480,7 +482,7 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 <section class="band band-muted" id="analyze">
   <div class="shell">
     <div class="reveal">
-      <p class="kicker">Analyze · £{PRICE_PENCE // 100}</p>
+      <p class="kicker">Analyze · £{price_pence() // 100}</p>
       <h2 class="section-title">Upload a cohort. Get a research report and online scoring.</h2>
       <p class="lede">
         Pay once, upload an expression matrix (genes × samples) and sample metadata with a
@@ -493,7 +495,7 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
       <article>
         <p class="kicker">01</p>
         <h3>Checkout</h3>
-        <p>£{PRICE_PENCE // 100} GBP via Stripe (test mode until live keys are set). Demo mode works without keys for local checks.</p>
+            <p>£{price_pence() // 100} GBP via Stripe. Without keys, set BIOUMBRELLA_ALLOW_DEMO=1 for local unlocks only.</p>
       </article>
       <article>
         <p class="kicker">02</p>
@@ -693,47 +695,61 @@ def _bearer(headers: dict) -> str:
     return ""
 
 
-def _json_response(status: int, payload: dict) -> tuple[int, str, bytes]:
-    return status, "application/json", json.dumps(payload).encode()
+def _pack(
+    status: int,
+    content_type: str,
+    payload: bytes,
+    extra_headers: dict[str, str] | None = None,
+) -> tuple[int, str, bytes, dict[str, str] | None]:
+    return status, content_type, payload, extra_headers
 
 
-def handle(method: str, path: str, headers: dict | None = None, body: bytes = b"") -> tuple[int, str, bytes]:
+def handle(
+    method: str, path: str, headers: dict | None = None, body: bytes = b""
+) -> tuple[int, str, bytes, dict[str, str] | None]:
     headers = headers or {}
     parsed = urlparse(path)
     route = parsed.path.rstrip("/") or "/"
     query = parse_qs(parsed.query)
 
     if method == "GET" and route == "/":
-        return 200, "text/html; charset=utf-8", render_page().encode()
+        return _pack(200, "text/html; charset=utf-8", render_page().encode())
     if method == "GET" and route == "/health":
-        return 200, "application/json", json.dumps({"ok": True, "research_use_only": True}).encode()
+        return _pack(200, "application/json", json.dumps({"ok": True, "research_use_only": True}).encode())
     if method == "GET" and route == "/api/cohorts":
-        return 200, "application/json", json.dumps({"cohorts": list_cohorts(), "disclaimer": DISCLAIMER}).encode()
+        return _pack(
+            200,
+            "application/json",
+            json.dumps({"cohorts": list_cohorts(), "disclaimer": DISCLAIMER}).encode(),
+        )
     if method == "GET" and route.startswith("/api/cohorts/"):
         cohort_id = route.removeprefix("/api/cohorts/")
         try:
             payload = load_cohort(cohort_id)
         except KeyError:
-            return 404, "application/json", b'{"error":"Unknown cohort"}'
-        return 200, "application/json", json.dumps(payload).encode()
+            return _pack(404, "application/json", b'{"error":"Unknown cohort"}')
+        return _pack(200, "application/json", json.dumps(payload).encode())
     if method == "GET" and route == "/api/jobs":
         with _job_lock:
-            snapshot = dict(_job)
-        return 200, "application/json", json.dumps(snapshot).encode()
+            snapshot = {"state": _job.get("state"), "cohort": _job.get("cohort")}
+        return _pack(200, "application/json", json.dumps(snapshot).encode())
     if method == "POST" and route == "/api/jobs":
         try:
             payload = json.loads(body.decode() or "{}")
         except json.JSONDecodeError:
-            return 400, "application/json", b'{"error":"Expected JSON"}'
+            return _pack(400, "application/json", b'{"error":"Expected JSON"}')
         status, response = start_job(str(payload.get("cohort", "")), _bearer(headers))
-        return status, "application/json", json.dumps(response).encode()
+        return _pack(status, "application/json", json.dumps(response).encode())
 
     if method == "POST" and route == "/api/analyze/checkout":
         try:
-            session = billing_mod.create_checkout_session()
+            session, set_cookie = billing_mod.create_checkout_session()
+        except PermissionError as exc:
+            return _pack(403, "application/json", json.dumps({"error": str(exc)}).encode())
         except Exception as exc:
-            return _json_response(500, {"error": str(exc)})
-        return _json_response(200, session)
+            return _pack(500, "application/json", json.dumps({"error": str(exc)}).encode())
+        extras = {"Set-Cookie": set_cookie} if set_cookie else None
+        return _pack(200, "application/json", json.dumps(session).encode(), extras)
 
     if method == "POST" and route in {"/api/analyze/webhook", "/api/billing/webhook"}:
         try:
@@ -741,9 +757,9 @@ def handle(method: str, path: str, headers: dict | None = None, body: bytes = b"
                 body, headers.get("Stripe-Signature") or headers.get("stripe-signature")
             )
         except PermissionError as exc:
-            return _json_response(401, {"error": str(exc)})
+            return _pack(401, "application/json", json.dumps({"error": str(exc)}).encode())
         except Exception as exc:
-            return _json_response(400, {"error": str(exc)})
+            return _pack(400, "application/json", json.dumps({"error": str(exc)}).encode())
         event_type = getattr(event, "type", None) or (event.get("type") if isinstance(event, dict) else None)
         data_object = getattr(getattr(event, "data", None), "object", None)
         if data_object is None and isinstance(event, dict):
@@ -756,47 +772,64 @@ def handle(method: str, path: str, headers: dict | None = None, body: bytes = b"
             }:
                 try:
                     job = billing_mod.fulfill_checkout_session(payload)
-                    return _json_response(200, {"ok": True, "job_id": job["job_id"]})
+                    return _pack(
+                        200,
+                        "application/json",
+                        json.dumps({"ok": True, "job_id": job["job_id"]}).encode(),
+                    )
                 except Exception as exc:
-                    return _json_response(400, {"error": str(exc)})
-        return _json_response(200, {"ok": True})
+                    return _pack(400, "application/json", json.dumps({"error": str(exc)}).encode())
+        return _pack(200, "application/json", json.dumps({"ok": True}).encode())
 
     if method == "GET" and route == "/analyze/success":
         session_id = (query.get("session_id") or [""])[0]
         job_id = (query.get("job_id") or [""])[0]
         token = (query.get("token") or [""])[0]
-        if session_id and not job_id:
-            try:
-                job = create_job_from_session(session_id=session_id)
-                job_id, token = job["job_id"], job["token"]
-            except Exception as exc:
-                return 400, "text/plain; charset=utf-8", str(exc).encode()
-        if not job_id or not token:
-            return 400, "text/plain; charset=utf-8", b"Missing job_id/token"
-        return 200, "text/html; charset=utf-8", render_success_page(job_id, token).encode()
+        try:
+            job = billing_mod.unlock_success_page(
+                session_id=session_id,
+                job_id=job_id,
+                token=token,
+                cookie_header=headers.get("Cookie") or headers.get("cookie"),
+            )
+        except PermissionError as exc:
+            return _pack(401, "text/plain; charset=utf-8", str(exc).encode())
+        except Exception as exc:
+            return _pack(400, "text/plain; charset=utf-8", str(exc).encode())
+        return _pack(
+            200,
+            "text/html; charset=utf-8",
+            render_success_page(job["job_id"], job["token"]).encode(),
+        )
 
     if method == "GET" and route.startswith("/analyze/results/") and route.endswith("/report"):
         job_id = route.removeprefix("/analyze/results/").removesuffix("/report").strip("/")
         token = (query.get("token") or [""])[0]
         try:
+            validate_job_id(job_id)
             auth_job(job_id, token)
-        except (KeyError, PermissionError):
-            return 401, "text/plain; charset=utf-8", b"Unauthorized"
+        except (KeyError, PermissionError, ValueError):
+            return _pack(401, "text/plain; charset=utf-8", b"Unauthorized")
         report = job_dir(job_id) / "results" / "report.html"
         if not report.is_file():
-            return 404, "text/plain; charset=utf-8", b"Report not ready"
-        return 200, "text/html; charset=utf-8", report.read_bytes()
+            return _pack(404, "text/plain; charset=utf-8", b"Report not ready")
+        return _pack(200, "text/html; charset=utf-8", report.read_bytes())
 
     if method == "GET" and route.startswith("/analyze/results/"):
         job_id = route.removeprefix("/analyze/results/").strip("/")
         token = (query.get("token") or [""])[0]
-        return 200, "text/html; charset=utf-8", render_results_page(job_id, token).encode()
+        try:
+            validate_job_id(job_id)
+            auth_job(job_id, token)
+        except (KeyError, PermissionError, ValueError):
+            return _pack(401, "text/plain; charset=utf-8", b"Unauthorized")
+        return _pack(200, "text/html; charset=utf-8", render_results_page(job_id, token).encode())
 
     if method == "POST" and route == "/api/analyze/upload":
         try:
             payload = json.loads(body.decode() or "{}")
         except json.JSONDecodeError:
-            return _json_response(400, {"error": "Expected JSON"})
+            return _pack(400, "application/json", json.dumps({"error": "Expected JSON"}).encode())
         job_id = str(payload.get("job_id") or "")
         token = str(payload.get("token") or "")
         try:
@@ -808,20 +841,23 @@ def handle(method: str, path: str, headers: dict | None = None, body: bytes = b"
                 job_id, "metadata", metadata, str(payload.get("metadata_name") or "metadata.csv")
             )
             start_analysis_async(job_id)
-            return _json_response(
+            return _pack(
                 202,
-                {
-                    "ok": True,
-                    "status": status.get("status"),
-                    "results_url": f"/analyze/results/{job_id}?token={token}",
-                },
+                "application/json",
+                json.dumps(
+                    {
+                        "ok": True,
+                        "status": status.get("status"),
+                        "results_url": f"/analyze/results/{job_id}?token={token}",
+                    }
+                ).encode(),
             )
         except PermissionError:
-            return _json_response(401, {"error": "Unauthorized"})
+            return _pack(401, "application/json", json.dumps({"error": "Unauthorized"}).encode())
         except KeyError:
-            return _json_response(404, {"error": "Unknown job"})
+            return _pack(404, "application/json", json.dumps({"error": "Unknown job"}).encode())
         except Exception as exc:
-            return _json_response(400, {"error": str(exc)})
+            return _pack(400, "application/json", json.dumps({"error": str(exc)}).encode())
 
     if method == "POST" and route == "/api/analyze/score":
         try:
@@ -831,11 +867,11 @@ def handle(method: str, path: str, headers: dict | None = None, body: bytes = b"
             frame = pd.DataFrame(payload.get("rows") or payload.get("expression") or {})
             if frame.empty:
                 raise ValueError("Provide rows as sample→gene mapping")
-            return _json_response(200, online_score(job_id, frame))
+            return _pack(200, "application/json", json.dumps(online_score(job_id, frame)).encode())
         except PermissionError:
-            return _json_response(401, {"error": "Unauthorized"})
+            return _pack(401, "application/json", json.dumps({"error": "Unauthorized"}).encode())
         except Exception as exc:
-            return _json_response(400, {"error": str(exc)})
+            return _pack(400, "application/json", json.dumps({"error": str(exc)}).encode())
 
     if method == "POST" and route == "/api/analyze/learn":
         try:
@@ -846,31 +882,31 @@ def handle(method: str, path: str, headers: dict | None = None, body: bytes = b"
             auth_job(job_id, _bearer(headers) or str(payload.get("token") or ""))
             frame = pd.DataFrame(payload.get("rows") or payload.get("expression") or {})
             labels = np.asarray(payload.get("labels") or [], dtype=int)
-            return _json_response(200, online_learn(job_id, frame, labels))
+            return _pack(200, "application/json", json.dumps(online_learn(job_id, frame, labels)).encode())
         except PermissionError:
-            return _json_response(401, {"error": "Unauthorized"})
+            return _pack(401, "application/json", json.dumps({"error": "Unauthorized"}).encode())
         except Exception as exc:
-            return _json_response(400, {"error": str(exc)})
+            return _pack(400, "application/json", json.dumps({"error": str(exc)}).encode())
 
     if method == "GET" and route == "/api/analyze/status":
         job_id = (query.get("job_id") or [""])[0]
         token = (query.get("token") or [""])[0]
         try:
-            status = auth_job(job_id, token)
-            return _json_response(200, status)
+            status = public_job(auth_job(job_id, token), include_token=False)
+            return _pack(200, "application/json", json.dumps(status).encode())
         except PermissionError:
-            return _json_response(401, {"error": "Unauthorized"})
-        except KeyError:
-            return _json_response(404, {"error": "Unknown job"})
+            return _pack(401, "application/json", json.dumps({"error": "Unauthorized"}).encode())
+        except (KeyError, ValueError):
+            return _pack(404, "application/json", json.dumps({"error": "Unknown job"}).encode())
 
     if method == "GET" and route == "/templates/sample_metadata.csv":
         path = ROOT / "templates" / "sample_metadata.csv"
-        return 200, "text/csv; charset=utf-8", path.read_bytes()
+        return _pack(200, "text/csv; charset=utf-8", path.read_bytes())
 
     static = static_file(route)
     if static is not None and method == "GET":
-        return static
-    return 404, "application/json", b'{"error":"Not found"}'
+        return _pack(*static)
+    return _pack(404, "application/json", b'{"error":"Not found"}')
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -882,16 +918,35 @@ class Handler(BaseHTTPRequestHandler):
 
     def _respond(self, method: str) -> None:
         length = int(self.headers.get("Content-Length", "0") or 0)
+        if length < 0 or length > MAX_REQUEST_BYTES:
+            self.send_response(413)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", "14")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(b"Payload too large")
+            return
         body = self.rfile.read(length) if length else b""
-        status, content_type, payload = handle(method, self.path, dict(self.headers), body)
+        status, content_type, payload, extra = handle(method, self.path, dict(self.headers), body)
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(payload)))
         self.send_header("X-Content-Type-Options", "nosniff")
+        if extra:
+            for key, value in extra.items():
+                self.send_header(key, value)
         self.end_headers()
         self.wfile.write(payload)
 
     def log_message(self, fmt: str, *args) -> None:
+        # Never log raw query strings (may contain job tokens / session ids).
+        try:
+            request_line = args[0] if args else ""
+            if isinstance(request_line, str) and "?" in request_line:
+                request_line = request_line.split("?", 1)[0] + "?[redacted]"
+                args = (request_line, *args[1:])
+        except Exception:
+            pass
         sys.stderr.write("cloudapp " + (fmt % args) + "\n")
 
 

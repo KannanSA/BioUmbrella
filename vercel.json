@@ -4,5 +4,7 @@
   "container": {
     "memory": 2048,
     "maxDuration": 300
-  }
+  },
+  "name": "bio-umbrella"
 }
+
