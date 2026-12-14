@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import secrets
 import time
 import uuid
@@ -11,8 +12,10 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-LOCAL_ROOT = Path(os.environ.get("BIOUMBRELLA_JOBS_DIR", str(ROOT / "data" / "customer_jobs")))
 MAX_UPLOAD_BYTES = int(os.environ.get("BIOUMBRELLA_MAX_UPLOAD_BYTES", str(80 * 1024 * 1024)))
+# Base64 JSON upload envelope is larger than raw CSV; reject before buffering forever.
+MAX_REQUEST_BYTES = int(os.environ.get("BIOUMBRELLA_MAX_REQUEST_BYTES", str(MAX_UPLOAD_BYTES * 2 + 65536)))
+JOB_ID_RE = re.compile(r"^[0-9a-f]{32}$")
 
 
 def price_pence() -> int:
@@ -23,8 +26,8 @@ def price_pence() -> int:
     return int(os.environ.get("BIOUMBRELLA_PRICE_PENCE", "49900"))
 
 
-# Back-compat alias for callers that read the constant once at import.
-PRICE_PENCE = 49900
+# Legacy alias (default only). Prefer price_pence() so env overrides apply.
+PRICE_PENCE = price_pence()
 
 
 def _gcs_bucket_name() -> str:
@@ -32,12 +35,23 @@ def _gcs_bucket_name() -> str:
 
 
 def jobs_root() -> Path:
-    LOCAL_ROOT.mkdir(parents=True, exist_ok=True)
-    return LOCAL_ROOT
+    root = Path(os.environ.get("BIOUMBRELLA_JOBS_DIR", str(ROOT / "data" / "customer_jobs")))
+    root.mkdir(parents=True, exist_ok=True)
+    return root
+
+
+def validate_job_id(job_id: str) -> str:
+    if not JOB_ID_RE.fullmatch(str(job_id or "")):
+        raise ValueError("Invalid job id")
+    return job_id
 
 
 def job_dir(job_id: str) -> Path:
-    path = jobs_root() / job_id
+    job_id = validate_job_id(job_id)
+    path = (jobs_root() / job_id).resolve()
+    root = jobs_root().resolve()
+    if not path.is_relative_to(root):
+        raise ValueError("Invalid job id")
     path.mkdir(parents=True, exist_ok=True)
     (path / "models").mkdir(exist_ok=True)
     (path / "results").mkdir(exist_ok=True)
@@ -64,8 +78,15 @@ def write_status(job_id: str, payload: dict[str, Any]) -> dict[str, Any]:
     return payload
 
 
-def create_job_from_session(session_id: str, customer_email: str | None = None) -> dict[str, Any]:
-    """Idempotent: same Stripe session always maps to the same job."""
+def public_job(data: dict[str, Any], *, include_token: bool = False) -> dict[str, Any]:
+    """Return a job record safe to send to a browser (token opt-in only)."""
+    skip = set() if include_token else {"token"}
+    return {key: value for key, value in data.items() if key not in skip}
+
+
+def find_job_by_session(session_id: str) -> dict[str, Any] | None:
+    if not session_id:
+        return None
     for existing in jobs_root().iterdir():
         if not existing.is_dir():
             continue
@@ -75,6 +96,18 @@ def create_job_from_session(session_id: str, customer_email: str | None = None) 
         data = json.loads(status_file.read_text())
         if data.get("stripe_session_id") == session_id:
             return data
+    return None
+
+
+def create_job_from_session(session_id: str, customer_email: str | None = None) -> dict[str, Any]:
+    """Idempotent: same Stripe session always maps to the same job.
+
+    Callers that only know a session id must not receive the token unless they
+    also prove payment (Stripe) and present the checkout cookie / claim.
+    """
+    existing = find_job_by_session(session_id)
+    if existing is not None:
+        return existing
     job_id = uuid.uuid4().hex
     token = secrets.token_urlsafe(24)
     payload = {
@@ -90,12 +123,22 @@ def create_job_from_session(session_id: str, customer_email: str | None = None) 
         "analysis": "pending",
         "created_at": time.time(),
         "research_use_only": True,
+        "access_delivered": False,
     }
     return write_status(job_id, payload)
 
 
+def reveal_job_token(job: dict[str, Any]) -> dict[str, Any]:
+    """Return job including token and mark access as delivered (idempotent for holder)."""
+    job_id = validate_job_id(str(job.get("job_id") or ""))
+    current = read_status(job_id)
+    current["access_delivered"] = True
+    write_status(job_id, current)
+    return public_job(current, include_token=True)
+
+
 def auth_job(job_id: str, token: str | None) -> dict[str, Any]:
-    data = read_status(job_id)
+    data = read_status(validate_job_id(job_id))
     if not token or not secrets.compare_digest(str(data.get("token", "")), str(token)):
         raise PermissionError("Unauthorized")
     return data
@@ -109,9 +152,10 @@ def save_upload(job_id: str, kind: str, raw: bytes, filename: str) -> dict[str, 
     lower = filename.lower()
     if not lower.endswith((".csv", ".tsv", ".txt")):
         raise ValueError("Only CSV/TSV uploads are accepted")
-    target = job_dir(job_id) / f"{kind}{Path(lower).suffix or '.csv'}"
+    directory = job_dir(job_id)
+    target = directory / f"{kind}{Path(lower).suffix or '.csv'}"
     # Normalize to a stable name for the analyzer.
-    stable = job_dir(job_id) / ("matrix.csv" if kind == "matrix" else "metadata.csv")
+    stable = directory / ("matrix.csv" if kind == "matrix" else "metadata.csv")
     stable.write_bytes(raw)
     if target != stable:
         target.write_bytes(raw)

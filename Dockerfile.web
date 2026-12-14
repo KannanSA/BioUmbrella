@@ -1,5 +1,6 @@
-# Website image: public demo + paid analyze APIs + online ML (no PyTorch).
-# Used by Cloud Run (cloudbuild.web.yaml) and by Grok Build Apps via Dockerfile.vercel.
+# Grok Build / Cursor Apps (Vercel container runtime) uses Dockerfile.vercel
+# when present, so the full pipeline Dockerfile is never built for the website.
+# Keep this file identical to Dockerfile.web.
 FROM python:3.12-slim-bookworm
 
 WORKDIR /app
@@ -8,8 +9,6 @@ COPY web web
 COPY templates templates
 COPY pyproject.toml README.md ./
 
-# Slim web deps only. `--no-deps` keeps the editable package from pulling the
-# full offline pipeline stack (pydeseq2, shap, inmoose, torch, …).
 RUN pip install --no-cache-dir --upgrade pip \
     && pip install --no-cache-dir \
         stripe \
